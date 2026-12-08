@@ -1,0 +1,990 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css"
+    />
+    <title>Continuous Infusion</title>
+    <script src="../../page.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap"
+      rel="stylesheet"
+    />
+    <!--
+      Styling adapted from Explorables by Theo-BRN
+      (https://github.com/Theo-BRN/Explorables), code under the MIT License.
+    -->
+    <style>
+      /* Layout: left = route switch, C–t graph, sliders, live equation; right = compartment schematic. Stacks on phones. */
+      :root {
+        --paper: #f5f7fa;
+        --ink: #1d2733;
+        --muted: #5b6878;
+        --r: #2f6fb3;
+        --nr: #b0422e;
+        --rule: #d5dce5;
+        --tint: #dde8f5;
+        --cyto: #eaeef3;
+        --serif: "Source Serif 4", Georgia, serif;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          --paper: #141a21;
+          --ink: #e3e8ee;
+          --muted: #93a0b0;
+          --r: #7fb1ea;
+          --nr: #ec8a74;
+          --rule: #2c3643;
+          --tint: #1f3149;
+          --cyto: #19212a;
+          color-scheme: dark;
+        }
+      }
+      :root[data-theme="dark"] {
+        --paper: #141a21;
+        --ink: #e3e8ee;
+        --muted: #93a0b0;
+        --r: #7fb1ea;
+        --nr: #ec8a74;
+        --rule: #2c3643;
+        --tint: #1f3149;
+        --cyto: #19212a;
+        color-scheme: dark;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font: 1.0625rem/1.65 var(--serif);
+      }
+      main {
+        max-width: 72rem;
+        margin: 0 auto;
+        padding-block: 2.5rem;
+        padding-inline: 1.25rem;
+      }
+      h1 {
+        font-weight: 600;
+        font-size: 1.7rem;
+        line-height: 1.2;
+        margin: 0;
+      }
+      .grid {
+        display: grid;
+        gap: 2rem 3rem;
+        margin-top: 1.75rem;
+        align-items: start;
+      }
+      @media (min-width: 58rem) {
+        .grid {
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+        }
+      }
+      .left,
+      .right {
+        min-width: 0;
+      }
+      svg {
+        width: 100%;
+        height: auto;
+        display: block;
+      }
+
+      label {
+        display: grid;
+        grid-template-columns: 2.5rem 1fr 7.5rem;
+        align-items: center;
+        gap: 1rem;
+        margin: 0.6rem 0;
+        transition: opacity 0.2s;
+      }
+      label > span:first-child {
+        font-style: italic;
+      }
+      label.upright > span:first-child {
+        font-style: normal; /* CL is written upright */
+      }
+      label > span:first-child sub {
+        font-style: normal; /* descriptive subscripts are upright (SI) */
+      }
+      label > span:last-child {
+        text-align: right;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      label.off {
+        opacity: 0.4;
+      }
+      input[type="range"] {
+        width: 100%;
+        accent-color: var(--ink);
+      }
+      input[type="range"]:focus-visible {
+        outline: 2px solid var(--r);
+        outline-offset: 4px;
+      }
+      .sliders {
+        margin-top: 0.5rem;
+      }
+      .note {
+        margin: 0.25rem 0 0;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      .formula {
+        font-size: 1.1rem;
+        overflow-x: auto;
+        margin-top: 1rem;
+        padding-top: 1rem;
+        border-top: 1px solid var(--rule);
+      }
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+        gap: 0.75rem 1rem;
+        margin-top: 0.75rem;
+        padding-top: 0.9rem;
+        border-top: 1px solid var(--rule);
+      }
+      .stats div {
+        display: grid;
+        gap: 0.05rem;
+      }
+      .stats .k {
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      .stats .k i {
+        font-style: italic;
+      }
+      .stats .v {
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      .stats [hidden] {
+        display: none;
+      }
+
+      /* graph */
+      #graph:focus-visible {
+        outline: 2px solid var(--r);
+        outline-offset: 4px;
+      }
+      .tlab {
+        fill: var(--ink);
+        font: 600 13px var(--serif);
+        text-anchor: middle;
+        font-variant-numeric: tabular-nums;
+        paint-order: stroke;
+        stroke: var(--paper);
+        stroke-width: 4px;
+      }
+      #graph {
+        cursor: crosshair;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      .axis {
+        stroke: var(--muted);
+        stroke-width: 1;
+      }
+      .grid-l {
+        stroke: var(--rule);
+        stroke-width: 1;
+      }
+      .tick {
+        fill: var(--muted);
+        font: 12px var(--serif);
+        text-anchor: middle;
+      }
+      .tick.y {
+        text-anchor: end;
+        dominant-baseline: central;
+      }
+      .alabel {
+        fill: var(--muted);
+        font: 14px var(--serif);
+        text-anchor: middle;
+      }
+      .curve {
+        fill: none;
+        stroke: var(--r);
+        stroke-width: 2.5;
+      }
+      .ctrl {
+        fill: none;
+        stroke: var(--muted);
+        stroke-width: 2;
+        stroke-dasharray: 7 4;
+      }
+      .guide {
+        stroke: var(--nr);
+        stroke-width: 1.25;
+        stroke-dasharray: 3 4;
+        fill: none;
+      }
+      .guidel {
+        fill: var(--nr);
+        font: 13px var(--serif);
+        paint-order: stroke;
+        stroke: var(--paper);
+        stroke-width: 4px;
+      }
+      .drop {
+        stroke: var(--ink);
+        stroke-width: 1;
+        stroke-dasharray: 2 3;
+        opacity: 0.5;
+        fill: none;
+      }
+      .pt {
+        fill: var(--paper);
+        stroke: var(--ink);
+        stroke-width: 2.5;
+      }
+
+      .under {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.5rem 1rem;
+        margin-top: 0.25rem;
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap; /* five entries: the legend wraps, the scale switch stays put */
+        flex: 1 1 0;
+        min-width: 0;
+        gap: 0.25rem 1.25rem;
+        font-size: 0.9rem;
+        color: var(--muted);
+      }
+      .legend span {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+      }
+      .legend .sym {
+        display: inline; /* a symbol and its subscript, kept together */
+      }
+      .legend span[hidden] {
+        display: none;
+      }
+      .guide.max {
+        stroke-dasharray: 9 4;
+      }
+      .dose {
+        fill: var(--muted);
+      }
+      .legend svg {
+        width: 1.6rem;
+        height: 0.5rem;
+      }
+
+      /* route switch: IV bolus vs oral */
+      .view {
+        display: flex;
+        margin-bottom: 0.75rem;
+      }
+      .view button {
+        font: 0.75rem var(--serif);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted);
+        background: transparent;
+        border: 1px solid var(--rule);
+        padding: 0.2rem 0.65rem;
+        cursor: pointer;
+      }
+      .view button:first-child {
+        border-radius: 4px 0 0 4px;
+      }
+      .view button:last-child {
+        border-left: none;
+        border-radius: 0 4px 4px 0;
+      }
+      .view button:hover {
+        color: var(--ink);
+      }
+      .view button[aria-pressed="true"] {
+        background: var(--tint);
+        color: var(--ink);
+      }
+      .view button:focus-visible {
+        outline: 2px solid var(--r);
+        outline-offset: 2px;
+      }
+
+      .xscale {
+        display: flex;
+        justify-content: flex-end;
+      }
+      .xscale button {
+        font: 0.75rem var(--serif);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted);
+        background: transparent;
+        border: 1px solid var(--rule);
+        padding: 0.2rem 0.65rem;
+        cursor: pointer;
+      }
+      .xscale button:first-child {
+        border-radius: 4px 0 0 4px;
+      }
+      .xscale button:last-child {
+        border-left: none;
+        border-radius: 0 4px 4px 0;
+      }
+      .xscale button:hover {
+        color: var(--ink);
+      }
+      .xscale button[aria-pressed="true"] {
+        background: var(--tint);
+        color: var(--ink);
+      }
+      .xscale button:focus-visible {
+        outline: 2px solid var(--r);
+        outline-offset: 2px;
+      }
+
+      /* schematic */
+      .sch-wrap {
+        border: 1px solid var(--rule);
+        border-radius: 6px;
+        overflow: hidden;
+      }
+      .bg {
+        fill: var(--paper);
+      }
+      .zone {
+        fill: var(--muted);
+        font: 12px var(--serif);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      .zone.mid {
+        text-anchor: middle;
+      }
+      .count {
+        fill: var(--ink);
+        font: 600 15px var(--serif);
+        text-anchor: end;
+        font-variant-numeric: tabular-nums;
+      }
+      .count.mid {
+        text-anchor: middle;
+      }
+      .cap {
+        fill: var(--muted);
+        font: 12px var(--serif);
+        text-anchor: middle;
+      }
+      .plasma,
+      .gut {
+        fill: var(--cyto);
+        stroke: var(--muted);
+        stroke-width: 1.25;
+      }
+      .flow {
+        stroke: var(--muted);
+        stroke-width: 1.75;
+        fill: none;
+      }
+      .flowhead {
+        fill: var(--muted);
+      }
+      .rate {
+        fill: var(--ink);
+        font: italic 15px var(--serif);
+        text-anchor: middle;
+      }
+      .key {
+        fill: var(--muted);
+        font: 14px var(--serif);
+        font-variant-numeric: tabular-nums;
+      }
+      .key tspan {
+        font-weight: 600;
+        fill: var(--ink);
+      }
+      .lig {
+        fill: var(--r);
+        fill-opacity: 0.55; /* as in Affinity and Efficacy: overlapping dots read as denser */
+        transition: opacity 0.3s;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .lig,
+        label {
+          transition: none;
+        }
+      }
+
+      .back {
+        display: inline-flex;
+        gap: 0.4em;
+        margin-bottom: 0.9rem;
+        color: var(--muted);
+        font-size: 0.8rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        text-decoration: none;
+      }
+      .back:hover {
+        color: var(--ink);
+      }
+      .back:focus-visible {
+        outline: 2px solid var(--r);
+        outline-offset: 3px;
+        border-radius: 2px;
+      }
+      .back span {
+        transition: transform 0.15s;
+      }
+      .back:hover span {
+        transform: translateX(-3px);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .back span {
+          transition: none;
+        }
+      }
+      .series {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem 2rem;
+        margin-top: 3rem;
+        padding-top: 1.25rem;
+        border-top: 1px solid var(--rule);
+      }
+      .series a {
+        display: grid;
+        gap: 0.15rem;
+        color: inherit;
+        text-decoration: none;
+      }
+      .series .next {
+        margin-left: auto;
+        text-align: right;
+      }
+      .series .lbl {
+        color: var(--muted);
+        font-size: 0.8rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      .series .nm {
+        font-weight: 600;
+      }
+      .series a:hover .nm {
+        color: var(--r);
+      }
+      .series a:focus-visible {
+        outline: 2px solid var(--r);
+        outline-offset: 3px;
+        border-radius: 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <a class="back" href="../../#pharmacokinetics"><span aria-hidden="true">←</span> Pharmacokinetics</a>
+      <h1>Continuous Infusion</h1>
+      <div class="grid">
+        <div class="left">
+          <div class="view" role="group" aria-label="Infusion alone, or with a loading dose">
+            <button type="button" data-mode="inf">infusion</button
+            ><button type="button" data-mode="ld">+ loading dose</button>
+          </div>
+          <svg
+            id="graph"
+            viewBox="0 0 400 280"
+            tabindex="0"
+            role="slider"
+            aria-label="Time: drag across the graph, or use the arrow keys"
+            aria-valuemin="0"
+            aria-valuemax="48"
+          ></svg>
+          <div class="under">
+            <div class="legend" aria-hidden="true">
+              <span
+                ><svg viewBox="0 0 26 8">
+                  <line class="curve" x1="0" x2="26" y1="4" y2="4" /></svg
+                >Infusion</span
+              >
+              <span
+                ><svg viewBox="0 0 26 8">
+                  <line class="ctrl" x1="0" x2="26" y1="4" y2="4" /></svg
+                ><span class="sym">Bolus every <i>τ</i> = <span id="lgTau"></span> h</span></span
+              >
+              <span
+                ><svg viewBox="0 0 26 8">
+                  <line class="guide" x1="0" x2="26" y1="4" y2="4" /></svg
+                ><span class="sym"><i>C</i><sub>ss</sub></span></span
+              >
+            </div>
+            <div class="xscale" role="group" aria-label="y-axis scale">
+              <button type="button" data-scale="lin">Linear</button
+              ><button type="button" data-scale="ln">ln</button>
+            </div>
+          </div>
+          <div class="sliders">
+            <label for="rin"
+              ><span>R<sub>in</sub></span
+              ><input
+                id="rin"
+                type="range"
+                min="1"
+                max="40"
+                step="1"
+                value="20" /><span id="rinV"></span
+            ></label>
+            <label for="cl" class="upright"
+              ><span>CL</span
+              ><input
+                id="cl"
+                type="range"
+                min="1"
+                max="20"
+                step="0.1"
+                value="4" /><span id="clV"></span
+            ></label>
+            <label for="vd"
+              ><span>V<sub>d</sub></span
+              ><input
+                id="vd"
+                type="range"
+                min="5"
+                max="100"
+                step="1"
+                value="20" /><span id="vdV"></span
+            ></label>
+          </div>
+          <div class="formula" id="eq"></div>
+          <div class="stats" aria-live="polite">
+            <div>
+              <span class="k"><i>t</i><sub>½</sub></span>
+              <span class="v" id="sHalf"></span>
+            </div>
+            <div>
+              <span class="k"><i>k</i><sub>e</sub></span>
+              <span class="v" id="sKe"></span>
+            </div>
+            <div>
+              <span class="k"><i>C</i><sub>ss</sub></span>
+              <span class="v" id="sCss"></span>
+            </div>
+            <div id="sLdBox">
+              <span class="k">LD</span>
+              <span class="v" id="sLd"></span>
+            </div>
+          </div>
+        </div>
+        <div class="right">
+          <div class="sch-wrap">
+            <svg
+              id="sch"
+              viewBox="0 0 600 430"
+              role="img"
+              aria-label="One-compartment model with a constant-rate infusion into plasma, and an optional loading dose at the start; drug is eliminated; the number of dots follows the amount of drug"
+            ></svg>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <script>
+      // One-compartment model with a constant-rate (zero-order) iv infusion, R_in, from t = 0,
+      // first-order elimination, and an optional iv loading dose at t = 0. Elimination is set by
+      // CL and Vd here (ke = CL / Vd), so the sliders show the textbook results directly:
+      // Css = R_in / CL does not depend on Vd; the time to reach it (via t½) does.
+      const TMAX = 48, // h shown on the x-axis
+        TAU = 6, // h, dosing interval of the repeated-bolus reference curve
+        MPD = 1, // mg of drug per dot, the same in every box
+        VP = 3, // L, plasma volume (typical adult): the part of Vd the plasma box shows
+        DOT_R = 5.5; // same dot size everywhere, since a dot means the same everywhere
+
+      let tNow = 6; // h, set by dragging across the graph
+      const rinEl = document.getElementById("rin"),
+        clEl = document.getElementById("cl"),
+        vdEl = document.getElementById("vd");
+      let mode = "inf"; // "inf": infusion alone; "ld": loading dose + infusion
+
+      // loading dose: the amount that puts the body at Css straight away, LD = Css·Vd
+      const loadDose = (rin, cl, V) => (rin / cl) * V;
+      // Cp(t), mg/L: infusion approaching Css = R_in/CL, plus a decaying loading dose
+      function conc(t, m, rin, cl, V) {
+        const ke = cl / V,
+          inf = (rin / cl) * (1 - Math.exp(-ke * t));
+        return m === "ld" ? inf + (loadDose(rin, cl, V) / V) * Math.exp(-ke * t) : inf;
+      }
+      // reference: the same average rate as repeated iv boluses, D = R_in·τ every τ
+      function bolusConc(t, rin, cl, V) {
+        const ke = cl / V,
+          d = rin * TAU;
+        let c = 0;
+        for (let i = 0; i * TAU <= t + 1e-9; i++) c += (d / V) * Math.exp(-ke * (t - i * TAU));
+        return c;
+      }
+
+      // ---------- y-axis scales ----------
+      // the range follows the curves (Css runs from 0.05 to 40 mg/L across the sliders)
+      const CP_LABEL = `<tspan font-style="italic">C</tspan><tspan baseline-shift="sub" font-size="10">p</tspan><tspan baseline-shift="baseline">`;
+      function niceStep(span) {
+        const raw = span / 5, // about five gridlines
+          p = 10 ** Math.floor(Math.log10(raw)),
+          m = raw / p;
+        return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
+      }
+      const SCALES = {
+        lin: {
+          to: (c) => c,
+          fit(maxC) {
+            const step = niceStep(maxC * 1.08);
+            this.min = 0;
+            this.max = Math.max(step, maxC * 1.08);
+            this.ticks = [];
+            for (let v = 0; v <= this.max + 1e-9; v += step) this.ticks.push([v, +v.toPrecision(6)]);
+          },
+          label: `${CP_LABEL} (mg/L)</tspan>`,
+        },
+        // natural log, so a straight elimination phase has slope −ke
+        ln: {
+          to: (c) => Math.log(Math.max(c, 1e-12)),
+          fit(maxC) {
+            this.max = Math.ceil(Math.log(maxC)) + 0.5;
+            this.min = this.max - 8.5; // the same span as the single-dose page
+            this.ticks = [];
+            for (let v = Math.ceil(this.min / 2) * 2; v < this.max; v += 2)
+              this.ticks.push([v, String(v).replace("-", "−")]);
+          },
+          label: `ln(${CP_LABEL} / (mg/L))</tspan>`,
+        },
+      };
+      let scale = SCALES.lin;
+
+      const fmt = (v, p = 3) => {
+        if (v === 0) return "0";
+        if (Math.abs(v) >= 100) return v.toFixed(0);
+        return String(+v.toPrecision(p));
+      };
+      const fix = (v, d) => v.toFixed(d);
+      // an amount given in mg, shown with an SI prefix so it stays readable: 0.0042 mg → 4.2 µg
+      const MASS = [
+        [1, "mg"],
+        [1e-3, "µg"],
+        [1e-6, "ng"],
+        [1e-9, "pg"],
+      ];
+      function fmtMass(mg) {
+        if (!(mg > 0)) return "0 mg";
+        if (mg < 1e-9) return "< 1 pg";
+        let i = MASS.findIndex(([f]) => mg >= f);
+        let n = +(mg / MASS[i][0]).toPrecision(3);
+        if (n >= 1000 && i > 0) n = +(mg / MASS[--i][0]).toPrecision(3); // 999.7 µg → 1 mg
+        return `${fmt(n)} ${MASS[i][1]}`;
+      }
+
+      // ---------- Graph ----------
+      const G = { x0: 46, x1: 384, y0: 236, y1: 20 };
+      const graph = document.getElementById("graph");
+      const sx = (t) => G.x0 + (t / TMAX) * (G.x1 - G.x0);
+      const sy = (c) => {
+        const v = Math.min(scale.max, Math.max(scale.min, scale.to(c)));
+        return G.y0 - ((v - scale.min) / (scale.max - scale.min)) * (G.y0 - G.y1);
+      };
+      // sample times: an even grid plus each bolus time and the instant before it, so the
+      // reference curve jumps straight up at every bolus
+      function sampleTimes() {
+        const ts = [];
+        for (let i = 0; i <= 480; i++) ts.push((TMAX * i) / 480);
+        for (let d = TAU; d <= TMAX; d += TAU) ts.push(d - 1e-6, d);
+        return ts.sort((a, b) => a - b);
+      }
+      const TS = sampleTimes();
+      const path = (pts) =>
+        pts.map(([t, c], i) => (i ? "L" : "M") + sx(t).toFixed(1) + "," + sy(c).toFixed(1)).join("");
+
+      function drawGraph(t, rin, cl, V) {
+        const css = rin / cl;
+        const ref = TS.map((x) => [x, bolusConc(x, rin, cl, V)]);
+        const cur = TS.map((x) => [x, conc(x, mode, rin, cl, V)]);
+        scale.fit(Math.max(css, ...ref.map((p) => p[1]))); // the bolus peaks are the highest drawn
+
+        let s = "";
+        for (const [v, lab] of scale.ticks) {
+          const y =
+            G.y0 - ((v - scale.min) / (scale.max - scale.min)) * (G.y0 - G.y1);
+          s += `<line class="grid-l" x1="${G.x0}" x2="${G.x1}" y1="${y}" y2="${y}"/>`;
+          s += `<text class="tick y" x="${G.x0 - 8}" y="${y}">${lab}</text>`;
+        }
+        for (let h = 0; h <= TMAX; h += 8) {
+          s += `<line class="axis" x1="${sx(h)}" x2="${sx(h)}" y1="${G.y0}" y2="${G.y0 + 5}"/>`;
+          s += `<text class="tick" x="${sx(h)}" y="${G.y0 + 20}">${h}</text>`;
+        }
+        s += `<line class="axis" x1="${G.x0}" x2="${G.x1}" y1="${G.y0}" y2="${G.y0}"/>`;
+        s += `<line class="axis" x1="${G.x0}" x2="${G.x0}" y1="${G.y0}" y2="${G.y1}"/>`;
+        s += `<text class="alabel" x="${(G.x0 + G.x1) / 2}" y="${G.y0 + 40}"><tspan font-style="italic">t</tspan> (h)</text>`;
+        s += `<text class="alabel" transform="translate(13 ${(G.y0 + G.y1) / 2}) rotate(-90)">${scale.label}</text>`;
+
+        // steady-state concentration, Css = R_in / CL
+        const gy = sy(css);
+        s += `<line class="guide" x1="${G.x0}" x2="${G.x1}" y1="${gy}" y2="${gy}"/>`;
+        // half-life guide (infusion alone): the curve reaches Css/2 after one t½
+        const th = (Math.LN2 * V) / cl;
+        if (mode === "inf" && th <= TMAX) {
+          const gx = sx(th),
+            hy = sy(css / 2);
+          s += `<path class="guide" d="M${G.x0},${hy} H${gx} V${G.y0}"/>`;
+          s += `<text class="guidel" x="${gx + 5}" y="${G.y0 - 7}"><tspan font-style="italic">t</tspan><tspan baseline-shift="sub" font-size="9">½</tspan></text>`;
+        }
+
+        s += `<path class="ctrl" d="${path(ref)}"/>`;
+        s += `<path class="curve" d="${path(cur)}"/>`;
+
+        const C = conc(t, mode, rin, cl, V),
+          px = sx(t),
+          py = sy(C);
+        s += `<path class="drop" d="M${px},${G.y0} V${py} H${G.x0}"/>`;
+        s += `<circle class="pt" cx="${px}" cy="${py}" r="6"/>`;
+        // time readout above the point, kept inside the plot
+        const lx = Math.min(G.x1 - 22, Math.max(G.x0 + 22, px)),
+          ly = Math.max(14, py - 14);
+        s += `<text class="tlab" x="${lx}" y="${ly}"><tspan font-style="italic">t</tspan> = ${fix(t, 1)} h</text>`;
+        graph.innerHTML = s;
+      }
+
+      function setFromPointer(e) {
+        const r = graph.getBoundingClientRect();
+        const x = ((e.clientX - r.left) / r.width) * 400;
+        const f = Math.min(1, Math.max(0, (x - G.x0) / (G.x1 - G.x0)));
+        setTime(f * TMAX);
+      }
+      function setTime(v) {
+        tNow = Math.round(Math.min(TMAX, Math.max(0, v)) * 10) / 10; // 0.1 h steps
+        render();
+      }
+      graph.addEventListener("keydown", (e) => {
+        const step = e.shiftKey ? 1 : 0.1;
+        const moves = {
+          ArrowRight: tNow + step,
+          ArrowUp: tNow + step,
+          ArrowLeft: tNow - step,
+          ArrowDown: tNow - step,
+          Home: 0,
+          End: TMAX,
+        };
+        if (e.key in moves) {
+          e.preventDefault();
+          setTime(moves[e.key]);
+        }
+      });
+      graph.addEventListener("pointerdown", (e) => {
+        e.preventDefault(); // otherwise a drag can start a text selection
+        graph.focus({ preventScroll: true }); // so the arrow keys work after a click
+        graph.setPointerCapture(e.pointerId);
+        setFromPointer(e);
+      });
+      graph.addEventListener("pointermove", (e) => {
+        if (graph.hasPointerCapture(e.pointerId)) setFromPointer(e);
+      });
+
+      // ---------- Schematic (built once, then dots toggled) ----------
+      const NS = "http://www.w3.org/2000/svg";
+      const sch = document.getElementById("sch");
+      const el = (tag, attrs, parent) => {
+        const n = document.createElementNS(NS, tag);
+        for (const k in attrs) n.setAttribute(k, attrs[k]);
+        (parent || sch).appendChild(n);
+        return n;
+      };
+      const I = (v) => `<tspan font-style="italic">${v}</tspan>`;
+      const SUB = (v) => `<tspan baseline-shift="sub" font-size="9">${v}</tspan><tspan baseline-shift="baseline"></tspan>`;
+      // seeded RNG so the picture is identical on every load
+      let seed = 11;
+      const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+
+      // dots inside a rounded box (x, y, width w, height h, corner rx), in the order they
+      // appear: the first `spread` keep apart, the rest fall at random and overlap, so a
+      // high amount crowds the box (the Affinity and Efficacy approach). More dots are made
+      // whenever they are needed.
+      function dotBox(x, y, w, h, rx, spread, parent) {
+        const r = DOT_R,
+          m = r + 3, // keep each dot clear of the outline
+          // inside the box shrunk by m: within rx − m of its core (the box minus its corners)
+          inside = (px, py) => {
+            const cx = Math.min(Math.max(px, x + rx), x + w - rx),
+              cy = Math.min(Math.max(py, y + rx), y + h - rx);
+            return (px - cx) ** 2 + (py - cy) ** 2 <= (rx - m) ** 2;
+          },
+          pt = () => {
+            for (;;) {
+              const p = { x: x + m + rnd() * (w - 2 * m), y: y + m + rnd() * (h - 2 * m) };
+              if (inside(p.x, p.y)) return p;
+            }
+          },
+          pts = [],
+          dots = [];
+        for (let tries = 0; pts.length < spread && tries < 20000; tries++) {
+          const p = pt();
+          if (pts.every((q) => (q.x - p.x) ** 2 + (q.y - p.y) ** 2 > (r * 3.2) ** 2)) pts.push(p);
+        }
+        return {
+          show(k) {
+            while (dots.length < k) {
+              const p = pts[dots.length] || pt();
+              dots.push(el("circle", { class: "lig", cx: p.x, cy: p.y, r, opacity: 0 }, parent));
+            }
+            dots.forEach((c, i) => c.setAttribute("opacity", i < k ? 1 : 0));
+          },
+        };
+      }
+
+      el("rect", { class: "bg", x: 0, y: 0, width: 600, height: 430 });
+      const defs = el("defs", {});
+      const mk = el(
+        "marker",
+        {
+          id: "fh",
+          viewBox: "0 0 10 10",
+          refX: 9,
+          refY: 5,
+          markerWidth: 6,
+          markerHeight: 6,
+          orient: "auto",
+        },
+        defs,
+      );
+      el("path", { class: "flowhead", d: "M0,0 L10,5 L0,10 z" }, mk);
+
+      const MID = 215; // vertical centre of the compartments
+      // the same layout as the single- and multiple-dose pages; the infusion takes the iv arrow's place
+      const P = { x: 214, y: MID - 120, w: 240 }; // plasma
+      el("text", { class: "zone", x: P.x, y: P.y - 12 }).textContent = "Plasma";
+      const cEl = el("text", { class: "count", x: P.x + P.w, y: P.y - 11 });
+      el("rect", {
+        class: "plasma",
+        x: P.x,
+        y: P.y,
+        width: P.w,
+        height: P.w,
+        rx: 22,
+      });
+      const plasmaG = el("g", {});
+      const pBox = dotBox(P.x, P.y, P.w, P.w, 22, 22, plasmaG);
+      // key, top right, as in Dose Ratios: one dot is the same amount of drug in every box
+      el("circle", { class: "lig", cx: 462, cy: 22, r: DOT_R });
+      el("text", { class: "key", x: 474, y: 27 }).innerHTML = `<tspan>${MPD} mg</tspan> drug`;
+      // the rest of the drug in the body: same Cp, in the part of Vd that is not plasma
+      const RY = (P.y + P.w + 430) / 2;
+      el("text", { class: "zone", x: P.x, y: RY }).textContent = "Outside plasma";
+      const restEl = el("text", { class: "count", x: P.x + P.w, y: RY + 1 });
+
+      // infusion (and loading dose), in place of the iv bolus arrow
+      const IX = 120;
+      el("line", { class: "flow", x1: 40, x2: P.x - 8, y1: MID, y2: MID, "marker-end": "url(#fh)" });
+      el("text", { class: "zone mid", x: IX, y: MID - 14 }).textContent = "Infusion";
+      const rinCap = el("text", { class: "cap", x: IX, y: MID + 24 });
+      const ldCap = el("text", { class: "cap", x: IX, y: MID + 42 });
+      // running total given so far: loading dose + R_in·t. Given = plasma + outside + eliminated
+      el("text", { class: "zone mid", x: IX, y: MID + 80 }).textContent = "Given";
+      const givenEl = el("text", { class: "count mid", x: IX, y: MID + 102 });
+
+      // elimination
+      const EX = P.x + P.w;
+      el("line", { class: "flow", x1: EX + 8, x2: 584, y1: MID, y2: MID, "marker-end": "url(#fh)" });
+      el("text", { class: "rate", x: (EX + 584) / 2, y: MID - 12, style: "font-style: normal" }).textContent = "CL";
+      el("text", { class: "zone mid", x: (EX + 584) / 2, y: MID + 30 }).textContent = "Eliminated";
+      const eEl = el("text", { class: "count mid", x: (EX + 584) / 2, y: MID + 52 });
+
+      function drawSchematic(t, rin, cl, V) {
+        const C = conc(t, mode, rin, cl, V);
+        const ld = mode === "ld" ? loadDose(rin, cl, V) : 0;
+        const given = ld + rin * t;
+        const elim = Math.max(0, given - C * V); // mass balance
+        pBox.show(Math.round((C * VP) / MPD)); // drug in plasma
+        cEl.textContent = fmtMass(C * VP); // amount in plasma
+        restEl.textContent = fmtMass(C * (V - VP));
+        // eliminated is a difference of near-equal numbers early on: treat rounding noise as 0
+        eEl.textContent = fmtMass(elim < 1e-9 * Math.max(1, given) ? 0 : elim);
+        givenEl.textContent = fmtMass(given);
+        rinCap.innerHTML = `${I("R")}${SUB("in")} = ${fmt(rin)} mg/h`;
+        ldCap.innerHTML = mode === "ld" ? `LD = ${fmt(ld)} mg` : "";
+      }
+
+      // ---------- Render ----------
+      const stat = (id, txt) => (document.getElementById(id).textContent = txt);
+      function render() {
+        const t = tNow,
+          rin = +rinEl.value,
+          cl = +clEl.value,
+          V = +vdEl.value,
+          ke = cl / V,
+          ld = mode === "ld";
+        graph.setAttribute("aria-valuenow", t);
+        graph.setAttribute("aria-valuetext", `t = ${fix(t, 1)} h, Cp = ${fmt(conc(t, mode, rin, cl, V))} mg/L`);
+        stat("rinV", `${rin} mg/h`);
+        stat("clV", `${fix(cl, 1)} L/h`);
+        stat("vdV", `${V} L`);
+        document.getElementById("lgTau").textContent = TAU;
+
+        // live equation: ke written as CL / Vd, since CL and Vd are the sliders here
+        const C = conc(t, mode, rin, cl, V);
+        const T = fix(t, 1),
+          CLs = fix(cl, 1),
+          K = `\\mathrm{e}^{-(\\mathrm{CL}/V_\\mathrm{d})\\,t}`,
+          Kn = `\\mathrm{e}^{-(${CLs}/${V})\\times${T}}`,
+          RIN = `R_\\mathrm{in}`;
+        let tex;
+        if (!ld) {
+          tex = `\\begin{aligned} C_\\mathrm{p}(t) &= \\frac{${RIN}}{\\mathrm{CL}}\\left(1 - ${K}\\right) \\\\[0.6em] &= \\frac{${rin}}{${CLs}}\\left(1 - ${Kn}\\right) \\\\[0.6em] &= \\mathbf{${fmt(C)}}\\ \\text{mg/L} \\end{aligned}`;
+        } else {
+          tex = `\\begin{aligned} C_\\mathrm{p}(t) &= \\frac{\\mathrm{LD}}{V_\\mathrm{d}}\\,${K} + \\frac{${RIN}}{\\mathrm{CL}}\\left(1 - ${K}\\right) \\\\[0.6em] &= \\frac{${fmt(loadDose(rin, cl, V))}}{${V}}\\,${Kn} + \\frac{${rin}}{${CLs}}\\left(1 - ${Kn}\\right) \\\\[0.6em] &= \\mathbf{${fmt(C)}}\\ \\text{mg/L} \\end{aligned}`;
+        }
+        katex.render(tex, document.getElementById("eq"), {
+          displayMode: true,
+          throwOnError: false,
+        });
+
+        stat("sHalf", `${fmt(Math.LN2 / ke)} h`);
+        stat("sKe", `${fmt(ke)} h⁻¹`);
+        stat("sCss", `${fmt(rin / cl)} mg/L`);
+        document.getElementById("sLdBox").hidden = !ld;
+        stat("sLd", `${fmt(loadDose(rin, cl, V))} mg`);
+
+        drawGraph(t, rin, cl, V);
+        drawSchematic(t, rin, cl, V);
+      }
+      [rinEl, clEl, vdEl].forEach((e) => e.addEventListener("input", render));
+
+      const modeBtns = document.querySelectorAll(".view button");
+      function setMode(m) {
+        mode = m;
+        modeBtns.forEach((b) => b.setAttribute("aria-pressed", b.dataset.mode === m));
+        render();
+      }
+      modeBtns.forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
+
+      const scaleBtns = document.querySelectorAll(".xscale button");
+      function setScale(key) {
+        scale = SCALES[key];
+        scaleBtns.forEach((b) => b.setAttribute("aria-pressed", b.dataset.scale === key));
+        render();
+      }
+      scaleBtns.forEach((b) => b.addEventListener("click", () => setScale(b.dataset.scale)));
+
+      scale = SCALES.lin;
+      scaleBtns.forEach((b) => b.setAttribute("aria-pressed", b.dataset.scale === "lin"));
+      setMode("inf");
+    </script>
+  </body>
+</html>
