@@ -803,14 +803,15 @@
       const mk = el("marker", { id: "xh", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 5, markerHeight: 5, orient: "auto-start-reverse" }, defs);
       el("path", { class: "flowhead", d: "M0,0 L10,5 L0,10 z" }, mk);
 
-      // about 1650 px² per % of body weight: plasma, interstitial, intracellular in a row;
-      // fat below interstitial; transcellular below intracellular, as a flat strip
+      // all the body-water compartments in one row, 190 high, widths in proportion to their share of
+      // body weight (plasma, interstitial, intracellular, transcellular); fat as a band of the same
+      // area-per-% underneath; transcellular, a thin strip, is labelled under its box
       const BOX = {
-        plasma: { name: "Plasma", pct: 5, x: 16, y: 64, w: 47, h: 160, anchor: "start" },
-        inter: { name: "Interstitial", pct: 16, x: 73, y: 64, w: 150, h: 160, anchor: "end" },
-        intra: { name: "Intracellular", pct: 35, x: 233, y: 64, w: 328, h: 160, anchor: "end" },
-        fat: { name: "Fat", pct: 20, x: 73, y: 296, w: 273, h: 110, anchor: "end" },
-        trans: { name: "Transcellular", pct: 2, x: 380, y: 296, w: 150, h: 20, anchor: "start" },
+        plasma: { name: "Plasma", pct: 5, x: 16, y: 60, w: 46.4, h: 190, anchor: "start" },
+        inter: { name: "Interstitial", pct: 16, x: 72.4, y: 60, w: 148.4, h: 190, anchor: "end" },
+        intra: { name: "Intracellular", pct: 35, x: 230.8, y: 60, w: 324.6, h: 190, anchor: "end" },
+        trans: { name: "Transcellular", pct: 2, x: 565.4, y: 60, w: 18.6, h: 190, anchor: "end", below: true, drop: 16 },
+        fat: { name: "Fat", pct: 20, x: 16, y: 330, w: 568, h: 62, anchor: "start" },
       };
       const comps = {};
       for (const [k, b] of Object.entries(BOX)) {
@@ -819,7 +820,8 @@
         const lx = b.anchor === "start" ? b.x : b.anchor === "end" ? b.x + b.w : b.x + b.w / 2,
           st = `text-anchor: ${b.anchor === "start" ? "start" : b.anchor === "end" ? "end" : "middle"}`;
         // name and amount above the box, share of body weight under it
-        const ys = [b.y - 28, b.y - 10, b.y + b.h + 16];
+        const d = b.drop || 0,
+          ys = b.below ? [b.y + b.h + 18 + d, b.y + b.h + 36 + d, b.y + b.h + 52 + d] : [b.y - 28, b.y - 10, b.y + b.h + 16];
         el("text", { class: "zone", x: lx, y: ys[0], style: st }, g).textContent = b.name;
         const count = el("text", { class: "count", x: lx, y: ys[1], style: st }, g);
         el("text", { class: "pctl", x: lx, y: ys[2], style: st }, g).textContent = `~${b.pct}%`;
@@ -830,21 +832,21 @@
       // free drug moves between the compartments (dashed, as in the textbook figure)
       const xg = el("g", {}, sch);
       const XCH = [
-        ["plasma", "inter", [40, 204, 99, 204]],
-        ["inter", "intra", [198, 204, 263, 204]],
-        ["inter", "fat", [103, 212, 103, 312]],
-        ["intra", "trans", [516, 212, 516, 308]],
+        ["plasma", "inter", [39, 230, 98, 230]],
+        ["inter", "intra", [196, 230, 258, 230]],
+        ["inter", "fat", [146.6, 238, 146.6, 346]], // centred on interstitial
+        ["intra", "trans", [526, 230, 580, 230]], // level with the other horizontal arrows
       ];
       const xEls = XCH.map(([a, b, [x1, y1, x2, y2]]) => [
         a,
         b,
         el("line", { class: "xch", x1, y1, x2, y2, "marker-start": "url(#xh)", "marker-end": "url(#xh)" }, xg),
       ]);
-      // key, bottom right: free and bound drug, 1 mg each
-      el("circle", { class: "lig", cx: 400, cy: 392, r: DOT_R }, sch);
-      el("text", { class: "key", x: 412, y: 397 }, sch).innerHTML = `<tspan>${MPD} mg</tspan> free drug`;
-      el("circle", { class: "lig bound", cx: 400, cy: 414, r: DOT_R }, sch);
-      el("text", { class: "key", x: 412, y: 419 }, sch).innerHTML = `<tspan>${MPD} mg</tspan> bound drug`;
+      // key, one line under the fat band, at its right-hand end
+      el("circle", { class: "lig", cx: 330, cy: 404, r: DOT_R }, sch);
+      el("text", { class: "key", x: 342, y: 409 }, sch).innerHTML = `<tspan>${MPD} mg</tspan> free drug`;
+      el("circle", { class: "lig bound", cx: 464, cy: 404, r: DOT_R }, sch);
+      el("text", { class: "key", x: 476, y: 409 }, sch).innerHTML = `<tspan>${MPD} mg</tspan> bound drug`;
 
       // dot positions inside a box, made as needed: the first few keep apart, the rest fall at random
       function point(c) {
