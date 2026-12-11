@@ -660,10 +660,12 @@
         DOT_R = 5.5;
       // compartment volumes, from their share of body weight (70 kg, ~1 L per kg)
       const VOL = { plasma: 0.05 * BW, inter: 0.16 * BW, intra: 0.35 * BW, trans: 0.02 * BW, fat: 0.2 * BW };
-      // extracellular fluids carry some of plasma's binding proteins: interstitial fluid about
-      // half plasma's concentration, transcellular fluids (CSF, synovial, …) very little
-      const ISF_PROTEIN = 0.5,
-        TRANS_PROTEIN = 0.1;
+      // binding proteins are taken to be in plasma only (as in the textbook figure), so a drug
+      // that is strongly bound to plasma proteins is held in plasma and its Vd falls towards the
+      // plasma volume. Vd cannot go below it: all the drug in plasma is counted at Cp.
+      // (Set these above 0 to give interstitial or transcellular fluid some of plasma's protein.)
+      const ISF_PROTEIN = 0,
+        TRANS_PROTEIN = 0;
       const ACCESS = {
         plasma: ["plasma"],
         ecf: ["plasma", "inter", "trans"],
