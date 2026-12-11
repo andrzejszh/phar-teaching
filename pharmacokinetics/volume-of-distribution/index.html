@@ -32,6 +32,8 @@
         --rule: #d5dce5;
         --tint: #dde8f5;
         --cyto: #eaeef3;
+        --fat: #a85a00; /* amber, as Affinity and Efficacy's response colour */
+        --fat-muted: #8f6a3d; /* the same hue, greyed, for labels (as --muted is to --ink) */
         --serif: "Source Serif 4", Georgia, serif;
       }
       @media (prefers-color-scheme: dark) {
@@ -44,6 +46,8 @@
           --rule: #2c3643;
           --tint: #1f3149;
           --cyto: #19212a;
+          --fat: #f0a54f;
+          --fat-muted: #c4a27a;
           color-scheme: dark;
         }
       }
@@ -56,6 +60,8 @@
         --rule: #2c3643;
         --tint: #1f3149;
         --cyto: #19212a;
+        --fat: #f0a54f;
+        --fat-muted: #c4a27a;
         color-scheme: dark;
       }
       body {
@@ -542,6 +548,25 @@
         letter-spacing: 0.08em;
         text-transform: uppercase;
       }
+      /* fat: amber outline, and its labels in the same hue */
+      .fat .gut {
+        stroke: var(--fat);
+      }
+      .fat .zone,
+      .fat .pctl {
+        fill: var(--fat-muted);
+      }
+      .fat .count {
+        fill: var(--fat);
+      }
+      /* semi-log paper, as Affinity and Efficacy: decade lines plus fainter 2..9 lines */
+      .grid-v {
+        stroke: var(--rule);
+        stroke-width: 1;
+      }
+      .grid-v.minor {
+        opacity: 0.45;
+      }
       .pctl {
         fill: var(--muted);
         font: 13px var(--serif);
@@ -600,11 +625,11 @@
               <span class="v" id="sCp"></span>
             </div>
             <div>
-              <span class="k">Free <i>C</i><sub>p</sub></span>
+              <span class="k"><i>C</i><sub>p, free</sub></span>
               <span class="v" id="sCu"></span>
             </div>
             <div>
-              <span class="k">Dose in plasma</span>
+              <span class="k"><i>D</i> in plasma</span>
               <span class="v" id="sPl"></span>
             </div>
           </div>
@@ -738,12 +763,21 @@
       };
       function drawBar(Vd) {
         let s = "";
+        // semi-log paper behind everything: decade lines, and fainter lines at 2..9 of each decade
+        for (let v = B.lo; v <= B.hi; v *= 10) {
+          s += `<line class="grid-v" x1="${bx(v)}" x2="${bx(v)}" y1="22" y2="${B.y + 7}"/>`;
+          for (let m = 2; m <= 9 && m * v <= B.hi; m++)
+            s += `<line class="grid-v minor" x1="${bx(m * v)}" x2="${bx(m * v)}" y1="22" y2="${B.y + 7}"/>`;
+        }
         // the drug's Vd, as a bar from the left of the axis
         s += `<rect class="vbar" x="${B.x0}" y="${B.y - 7}" width="${Math.max(0, bx(Vd) - B.x0)}" height="14" rx="3"/>`;
         s += `<line class="axis" x1="${B.x0}" x2="${B.x1}" y1="${B.y + 7}" y2="${B.y + 7}"/>`;
         for (const v of [1, 10, 100, 1000, 10000]) {
           s += `<line class="axis" x1="${bx(v)}" x2="${bx(v)}" y1="${B.y + 7}" y2="${B.y + 12}"/>`;
           s += `<text class="tick" x="${bx(v)}" y="${B.y + 26}">${v.toLocaleString("en-GB")}</text>`;
+          for (let m = 2; m <= 9 && m * v <= B.hi; m++) {
+            s += `<line class="axis" x1="${bx(m * v)}" x2="${bx(m * v)}" y1="${B.y + 7}" y2="${B.y + 10}"/>`;
+          }
         }
         s += `<text class="alabel" x="${(B.x0 + B.x1) / 2}" y="${B.y + 48}">${SUBD} (L)</text>`;
         const [name, v] = MARKS[access],
@@ -769,23 +803,22 @@
       el("path", { class: "flowhead", d: "M0,0 L10,5 L0,10 z" }, mk);
 
       // about 1650 px² per % of body weight: plasma, interstitial, intracellular in a row;
-      // fat below interstitial; transcellular below intracellular
+      // fat below interstitial; transcellular below intracellular, as a flat strip
       const BOX = {
         plasma: { name: "Plasma", pct: 5, x: 16, y: 64, w: 47, h: 160, anchor: "start" },
         inter: { name: "Interstitial", pct: 16, x: 73, y: 64, w: 150, h: 160, anchor: "end" },
         intra: { name: "Intracellular", pct: 35, x: 233, y: 64, w: 328, h: 160, anchor: "end" },
         fat: { name: "Fat", pct: 20, x: 73, y: 296, w: 273, h: 110, anchor: "end" },
-        trans: { name: "Transcellular", pct: 2, x: 400, y: 270, w: 55, h: 55, side: true },
+        trans: { name: "Transcellular", pct: 2, x: 380, y: 296, w: 150, h: 20, anchor: "start" },
       };
       const comps = {};
       for (const [k, b] of Object.entries(BOX)) {
-        const g = el("g", { class: "comp" }, sch);
+        const g = el("g", { class: k === "fat" ? "comp fat" : "comp" }, sch);
         // labels centred over the box unless it says otherwise
-        const lx = b.side ? b.x + b.w + 10 : b.anchor === "start" ? b.x : b.anchor === "end" ? b.x + b.w : b.x + b.w / 2,
-          st = `text-anchor: ${b.side || b.anchor === "start" ? "start" : b.anchor === "end" ? "end" : "middle"}`;
-        // name and amount above the box, share of body weight under it; or all three beside it,
-        // for the small transcellular box, so the arrow from intracellular comes straight down
-        const ys = b.side ? [b.y + 17, b.y + 35, b.y + 51] : [b.y - 28, b.y - 10, b.y + b.h + 16];
+        const lx = b.anchor === "start" ? b.x : b.anchor === "end" ? b.x + b.w : b.x + b.w / 2,
+          st = `text-anchor: ${b.anchor === "start" ? "start" : b.anchor === "end" ? "end" : "middle"}`;
+        // name and amount above the box, share of body weight under it
+        const ys = [b.y - 28, b.y - 10, b.y + b.h + 16];
         el("text", { class: "zone", x: lx, y: ys[0], style: st }, g).textContent = b.name;
         const count = el("text", { class: "count", x: lx, y: ys[1], style: st }, g);
         el("text", { class: "pctl", x: lx, y: ys[2], style: st }, g).textContent = `~${b.pct}%`;
@@ -799,7 +832,7 @@
         ["plasma", "inter", [40, 204, 99, 204]],
         ["inter", "intra", [198, 204, 263, 204]],
         ["inter", "fat", [103, 212, 103, 312]],
-        ["intra", "trans", [427, 212, 427, 286]],
+        ["intra", "trans", [516, 212, 516, 308]],
       ];
       const xEls = XCH.map(([a, b, [x1, y1, x2, y2]]) => [
         a,
