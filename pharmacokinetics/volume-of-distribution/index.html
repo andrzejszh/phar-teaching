@@ -1,0 +1,899 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css"
+    />
+    <title>Volume of Distribution</title>
+    <script src="../../page.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap"
+      rel="stylesheet"
+    />
+    <!--
+      Styling adapted from Explorables by Theo-BRN
+      (https://github.com/Theo-BRN/Explorables), code under the MIT License.
+    -->
+    <style>
+      /* Layout: left = route switch, C–t graph, sliders, live equation; right = compartment schematic. Stacks on phones. */
+      :root {
+        --paper: #f5f7fa;
+        --ink: #1d2733;
+        --muted: #5b6878;
+        --r: #2f6fb3;
+        --nr: #b0422e;
+        --rule: #d5dce5;
+        --tint: #dde8f5;
+        --cyto: #eaeef3;
+        --serif: "Source Serif 4", Georgia, serif;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          --paper: #141a21;
+          --ink: #e3e8ee;
+          --muted: #93a0b0;
+          --r: #7fb1ea;
+          --nr: #ec8a74;
+          --rule: #2c3643;
+          --tint: #1f3149;
+          --cyto: #19212a;
+          color-scheme: dark;
+        }
+      }
+      :root[data-theme="dark"] {
+        --paper: #141a21;
+        --ink: #e3e8ee;
+        --muted: #93a0b0;
+        --r: #7fb1ea;
+        --nr: #ec8a74;
+        --rule: #2c3643;
+        --tint: #1f3149;
+        --cyto: #19212a;
+        color-scheme: dark;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font: 1.0625rem/1.65 var(--serif);
+      }
+      main {
+        max-width: 72rem;
+        margin: 0 auto;
+        padding-block: 2.5rem;
+        padding-inline: 1.25rem;
+      }
+      h1 {
+        font-weight: 600;
+        font-size: 1.7rem;
+        line-height: 1.2;
+        margin: 0;
+      }
+      .grid {
+        display: grid;
+        gap: 2rem 3rem;
+        margin-top: 1.75rem;
+        align-items: start;
+      }
+      @media (min-width: 58rem) {
+        .grid {
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+        }
+      }
+      .left,
+      .right {
+        min-width: 0;
+      }
+      svg {
+        width: 100%;
+        height: auto;
+        display: block;
+      }
+
+      label {
+        display: grid;
+        grid-template-columns: 2.5rem 1fr 7.5rem;
+        align-items: center;
+        gap: 1rem;
+        margin: 0.6rem 0;
+        transition: opacity 0.2s;
+      }
+      label > span:first-child {
+        font-style: italic;
+      }
+      label.upright > span:first-child {
+        font-style: normal; /* CL is written upright */
+      }
+      label > span:first-child sub {
+        font-style: normal; /* descriptive subscripts are upright (SI) */
+      }
+      label > span:last-child {
+        text-align: right;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      label.off {
+        opacity: 0.4;
+      }
+      input[type="range"] {
+        width: 100%;
+        accent-color: var(--ink);
+      }
+      input[type="range"]:focus-visible {
+        outline: 2px solid var(--r);
+        outline-offset: 4px;
+      }
+      .sliders {
+        margin-top: 0.5rem;
+      }
+      .note {
+        margin: 0.25rem 0 0;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      .formula {
+        font-size: 1.1rem;
+        overflow-x: auto;
+        margin-top: 1rem;
+        padding-top: 1rem;
+        border-top: 1px solid var(--rule);
+      }
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+        gap: 0.75rem 1rem;
+        margin-top: 0.75rem;
+        padding-top: 0.9rem;
+        border-top: 1px solid var(--rule);
+      }
+      .stats div {
+        display: grid;
+        gap: 0.05rem;
+      }
+      .stats .k {
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      .stats .k i {
+        font-style: italic;
+      }
+      .stats .v {
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      .stats [hidden] {
+        display: none;
+      }
+
+      /* graph */
+      #graph:focus-visible {
+        outline: 2px solid var(--r);
+        outline-offset: 4px;
+      }
+      .tlab {
+        fill: var(--ink);
+        font: 600 13px var(--serif);
+        text-anchor: middle;
+        font-variant-numeric: tabular-nums;
+        paint-order: stroke;
+        stroke: var(--paper);
+        stroke-width: 4px;
+      }
+      #graph {
+        cursor: crosshair;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      .axis {
+        stroke: var(--muted);
+        stroke-width: 1;
+      }
+      .grid-l {
+        stroke: var(--rule);
+        stroke-width: 1;
+      }
+      .tick {
+        fill: var(--muted);
+        font: 12px var(--serif);
+        text-anchor: middle;
+      }
+      .tick.y {
+        text-anchor: end;
+        dominant-baseline: central;
+      }
+      .alabel {
+        fill: var(--muted);
+        font: 14px var(--serif);
+        text-anchor: middle;
+      }
+      .curve {
+        fill: none;
+        stroke: var(--r);
+        stroke-width: 2.5;
+      }
+      .ctrl {
+        fill: none;
+        stroke: var(--muted);
+        stroke-width: 2;
+        stroke-dasharray: 7 4;
+      }
+      .guide {
+        stroke: var(--nr);
+        stroke-width: 1.25;
+        stroke-dasharray: 3 4;
+        fill: none;
+      }
+      .guidel {
+        fill: var(--nr);
+        font: 13px var(--serif);
+        paint-order: stroke;
+        stroke: var(--paper);
+        stroke-width: 4px;
+      }
+      .drop {
+        stroke: var(--ink);
+        stroke-width: 1;
+        stroke-dasharray: 2 3;
+        opacity: 0.5;
+        fill: none;
+      }
+      .pt {
+        fill: var(--paper);
+        stroke: var(--ink);
+        stroke-width: 2.5;
+      }
+
+      .under {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.5rem 1rem;
+        margin-top: 0.25rem;
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap; /* five entries: the legend wraps, the scale switch stays put */
+        flex: 1 1 0;
+        min-width: 0;
+        gap: 0.25rem 1.25rem;
+        font-size: 0.9rem;
+        color: var(--muted);
+      }
+      .legend span {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+      }
+      .legend .sym {
+        display: inline; /* a symbol and its subscript, kept together */
+      }
+      .legend span[hidden] {
+        display: none;
+      }
+      .guide.max {
+        stroke-dasharray: 9 4;
+      }
+      .dose {
+        fill: var(--muted);
+      }
+      .legend svg {
+        width: 1.6rem;
+        height: 0.5rem;
+      }
+
+      /* route switch: IV bolus vs oral */
+      .view {
+        display: flex;
+        margin-bottom: 0.75rem;
+      }
+      .view button {
+        font: 0.75rem var(--serif);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted);
+        background: transparent;
+        border: 1px solid var(--rule);
+        padding: 0.2rem 0.65rem;
+        cursor: pointer;
+      }
+      .view button:first-child {
+        border-radius: 4px 0 0 4px;
+      }
+      .view button:last-child {
+        border-left: none;
+        border-radius: 0 4px 4px 0;
+      }
+      .view button:hover {
+        color: var(--ink);
+      }
+      .view button[aria-pressed="true"] {
+        background: var(--tint);
+        color: var(--ink);
+      }
+      .view button:focus-visible {
+        outline: 2px solid var(--r);
+        outline-offset: 2px;
+      }
+
+      .xscale {
+        display: flex;
+        justify-content: flex-end;
+      }
+      .xscale button {
+        font: 0.75rem var(--serif);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted);
+        background: transparent;
+        border: 1px solid var(--rule);
+        padding: 0.2rem 0.65rem;
+        cursor: pointer;
+      }
+      .xscale button:first-child {
+        border-radius: 4px 0 0 4px;
+      }
+      .xscale button:last-child {
+        border-left: none;
+        border-radius: 0 4px 4px 0;
+      }
+      .xscale button:hover {
+        color: var(--ink);
+      }
+      .xscale button[aria-pressed="true"] {
+        background: var(--tint);
+        color: var(--ink);
+      }
+      .xscale button:focus-visible {
+        outline: 2px solid var(--r);
+        outline-offset: 2px;
+      }
+
+      /* schematic */
+      .sch-wrap {
+        border: 1px solid var(--rule);
+        border-radius: 6px;
+        overflow: hidden;
+      }
+      .bg {
+        fill: var(--paper);
+      }
+      .zone {
+        fill: var(--muted);
+        font: 12px var(--serif);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      .zone.mid {
+        text-anchor: middle;
+      }
+      .count {
+        fill: var(--ink);
+        font: 600 15px var(--serif);
+        text-anchor: end;
+        font-variant-numeric: tabular-nums;
+      }
+      .count.mid {
+        text-anchor: middle;
+      }
+      .cap {
+        fill: var(--muted);
+        font: 12px var(--serif);
+        text-anchor: middle;
+      }
+      .plasma,
+      .gut {
+        fill: var(--cyto);
+        stroke: var(--muted);
+        stroke-width: 1.25;
+      }
+      .flow {
+        stroke: var(--muted);
+        stroke-width: 1.75;
+        fill: none;
+      }
+      .flowhead {
+        fill: var(--muted);
+      }
+      .rate {
+        fill: var(--ink);
+        font: italic 15px var(--serif);
+        text-anchor: middle;
+      }
+      .key {
+        fill: var(--muted);
+        font: 14px var(--serif);
+        font-variant-numeric: tabular-nums;
+      }
+      .key tspan {
+        font-weight: 600;
+        fill: var(--ink);
+      }
+      .lig {
+        fill: var(--r);
+        fill-opacity: 0.55; /* as in Affinity and Efficacy: overlapping dots read as denser */
+        transition: opacity 0.3s;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .lig,
+        label {
+          transition: none;
+        }
+      }
+
+      .back {
+        display: inline-flex;
+        gap: 0.4em;
+        margin-bottom: 0.9rem;
+        color: var(--muted);
+        font-size: 0.8rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        text-decoration: none;
+      }
+      .back:hover {
+        color: var(--ink);
+      }
+      .back:focus-visible {
+        outline: 2px solid var(--r);
+        outline-offset: 3px;
+        border-radius: 2px;
+      }
+      .back span {
+        transition: transform 0.15s;
+      }
+      .back:hover span {
+        transform: translateX(-3px);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .back span {
+          transition: none;
+        }
+      }
+      .series {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem 2rem;
+        margin-top: 3rem;
+        padding-top: 1.25rem;
+        border-top: 1px solid var(--rule);
+      }
+      .series a {
+        display: grid;
+        gap: 0.15rem;
+        color: inherit;
+        text-decoration: none;
+      }
+      .series .next {
+        margin-left: auto;
+        text-align: right;
+      }
+      .series .lbl {
+        color: var(--muted);
+        font-size: 0.8rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      .series .nm {
+        font-weight: 600;
+      }
+      .series a:hover .nm {
+        color: var(--r);
+      }
+      .series a:focus-visible {
+        outline: 2px solid var(--r);
+        outline-offset: 3px;
+        border-radius: 2px;
+      }
+      /* ---------- this page ---------- */
+      /* property sliders are named in words: a wider, upright label column */
+      label {
+        grid-template-columns: 8.5rem 1fr 6.5rem;
+      }
+      label.word > span:first-child {
+        font-style: normal;
+        white-space: nowrap;
+      }
+      .view button + button {
+        border-left: none;
+      }
+      /* bound drug: the same dot, ringed (held by a binding protein) */
+      .lig.bound {
+        stroke: var(--ink);
+        stroke-width: 1.6;
+        stroke-opacity: 0.6;
+      }
+      /* compartments the drug cannot reach */
+      .comp.dim,
+      .xch.dim {
+        opacity: 0.3;
+      }
+      .comp {
+        transition: opacity 0.3s;
+      }
+      .xch {
+        stroke: var(--muted);
+        stroke-width: 1.4;
+        stroke-dasharray: 4 3;
+      }
+      /* Vd scale */
+      .vbar {
+        fill: var(--r);
+        fill-opacity: 0.45;
+      }
+      .mk {
+        stroke: var(--muted);
+        stroke-width: 1;
+        stroke-dasharray: 2 3;
+      }
+      /* same look as the toggle buttons (0.75rem small capitals); its font size is set in the
+         script from the svg's drawn width, so it is 12px on screen at any width */
+      .mkl {
+        fill: var(--muted);
+        font-family: var(--serif);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      .pctl {
+        fill: var(--muted);
+        font: 13px var(--serif);
+      }
+      .vlab {
+        fill: var(--ink);
+        font: 600 13px var(--serif);
+        paint-order: stroke;
+        stroke: var(--paper);
+        stroke-width: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <a class="back" href="../../#pharmacokinetics"><span aria-hidden="true">←</span> Pharmacokinetics</a>
+      <h1>Volume of Distribution</h1>
+      <div class="grid">
+        <div class="left">
+          <div class="view" role="group" aria-label="Where the drug can go">
+            <button type="button" data-access="plasma">plasma</button
+            ><button type="button" data-access="ecf">interstitial</button
+            ><button type="button" data-access="tbw">body water</button>
+          </div>
+          <svg
+            id="bar"
+            viewBox="0 0 400 150"
+            role="img"
+            aria-label="Volume of distribution on a logarithmic scale, compared with the volumes of plasma, extracellular fluid, total body water and the whole body"
+          ></svg>
+          <div class="sliders">
+            <label for="pb" class="word"
+              ><span>Plasma binding</span
+              ><input id="pb" type="range" min="0" max="99.5" step="0.5" value="50" /><span
+                id="pbV"
+              ></span
+            ></label>
+            <label for="tb" class="word" id="tbLbl"
+              ><span>Tissue binding</span
+              ><input id="tb" type="range" min="0" max="1" step="0.001" value="0.112" /><span
+                id="tbV"
+              ></span
+            ></label>
+            <label for="fat" class="word" id="fatLbl"
+              ><span>Fat uptake</span
+              ><input id="fat" type="range" min="0" max="1" step="0.001" value="0.15" /><span
+                id="fatV"
+              ></span
+            ></label>
+          </div>
+          <p class="note" id="note"></p>
+          <div class="formula" id="eq"></div>
+          <div class="stats" aria-live="polite">
+            <div>
+              <span class="k"><i>C</i><sub>p</sub></span>
+              <span class="v" id="sCp"></span>
+            </div>
+            <div>
+              <span class="k">Free <i>C</i><sub>p</sub></span>
+              <span class="v" id="sCu"></span>
+            </div>
+            <div>
+              <span class="k">Dose in plasma</span>
+              <span class="v" id="sPl"></span>
+            </div>
+          </div>
+        </div>
+        <div class="right">
+          <div class="sch-wrap">
+            <svg
+              id="sch"
+              viewBox="0 0 600 430"
+              role="img"
+              aria-label="Body fluid compartments drawn to scale: plasma water, interstitial water, intracellular water, transcellular water and fat. Free drug moves between them; bound drug stays where it is bound. The number of dots follows the amount of drug"
+            ></svg>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <script>
+      // Where a dose goes, and the volume of distribution that results. Free (unbound) drug
+      // reaches the same concentration, Cu, in every compartment it can enter; each compartment
+      // also holds bound drug in proportion (bound:free ratio R), and fat takes up drug by
+      // partition (fat:water ratio K). So for the compartments the drug can reach:
+      //   amount in body = Cu · Σ V(1 + R)  (fat: Cu · V·K)
+      //   Cp (total, as measured) = Cu · (1 + R_plasma)
+      //   Vd = amount / Cp = Σ V(1 + R) / (1 + R_plasma)
+      const D = 100, // dose, mg
+        BW = 70, // kg, adult body weight
+        MPD = 1, // mg of drug per dot, the same in every box
+        DOT_R = 5.5;
+      // compartment volumes, from their share of body weight (70 kg, ~1 L per kg)
+      const VOL = { plasma: 0.05 * BW, inter: 0.16 * BW, intra: 0.35 * BW, trans: 0.02 * BW, fat: 0.2 * BW };
+      // extracellular fluids carry some of plasma's binding proteins: interstitial fluid about
+      // half plasma's concentration, transcellular fluids (CSF, synovial, …) very little
+      const ISF_PROTEIN = 0.5,
+        TRANS_PROTEIN = 0.1;
+      const ACCESS = {
+        plasma: ["plasma"],
+        ecf: ["plasma", "inter", "trans"],
+        tbw: ["plasma", "inter", "trans", "intra", "fat"],
+      };
+      // limits of the property sliders (they run on a log scale)
+      const RT_MAX = 500, // tissue bound:free ratio, i.e. 99.8% bound
+        K_MAX = 100; // fat:water partition
+      const pbEl = document.getElementById("pb"),
+        tbEl = document.getElementById("tb"),
+        fatEl = document.getElementById("fat");
+      let access = "tbw";
+
+      // slider positions (0–1) ↔ values on a log scale
+      const logPos = (v, max) => Math.log10(1 + v) / Math.log10(1 + max),
+        logVal = (p, max) => 10 ** (p * Math.log10(1 + max)) - 1;
+
+      const state = () => {
+        const pb = +pbEl.value / 100;
+        return { Rp: pb / (1 - pb), Rt: logVal(+tbEl.value, RT_MAX), K: logVal(+fatEl.value, K_MAX) };
+      };
+      // capacity of each compartment: litres of plasma-free-water equivalent per unit Cu
+      function capacity(s) {
+        const c = {
+          plasma: VOL.plasma * (1 + s.Rp),
+          inter: VOL.inter * (1 + ISF_PROTEIN * s.Rp),
+          trans: VOL.trans * (1 + TRANS_PROTEIN * s.Rp),
+          intra: VOL.intra * (1 + s.Rt),
+          fat: VOL.fat * s.K,
+        };
+        for (const k in c) if (!ACCESS[access].includes(k)) c[k] = 0;
+        return c;
+      }
+      // the free and bound share of a compartment's capacity
+      function split(s, k) {
+        const R = { plasma: s.Rp, inter: ISF_PROTEIN * s.Rp, trans: TRANS_PROTEIN * s.Rp, intra: s.Rt }[k];
+        return k === "fat" ? [0, 1] : [1 / (1 + R), R / (1 + R)]; // drug in fat is drawn as held (bound)
+      }
+      function solve(s) {
+        const cap = capacity(s),
+          total = Object.values(cap).reduce((a, b) => a + b, 0),
+          Cu = D / total, // free concentration, mg/L
+          Cp = Cu * (1 + s.Rp); // total plasma concentration
+        const amt = {};
+        for (const k in cap) amt[k] = Cu * cap[k];
+        return { Cu, Cp, Vd: D / Cp, amt };
+      }
+
+
+      const fmt = (v, p = 3) => {
+        if (v === 0) return "0";
+        if (Math.abs(v) >= 100) return Math.round(v).toLocaleString("en-GB");
+        return String(+v.toPrecision(p));
+      };
+      // an amount given in mg, shown with an SI prefix so it stays readable: 0.0042 mg → 4.2 µg
+      const MASS = [
+        [1, "mg"],
+        [1e-3, "µg"],
+        [1e-6, "ng"],
+        [1e-9, "pg"],
+      ];
+      function fmtMass(mg) {
+        if (!(mg > 0)) return "0 mg";
+        if (mg < 1e-9) return "< 1 pg";
+        let i = MASS.findIndex(([f]) => mg >= f);
+        let n = +(mg / MASS[i][0]).toPrecision(3);
+        if (n >= 1000 && i > 0) n = +(mg / MASS[--i][0]).toPrecision(3);
+        return `${fmt(n)} ${MASS[i][1]}`;
+      }
+      // a concentration in mg/L, with µg/L or ng/L when small
+      function fmtConc(c) {
+        if (c >= 0.1) return `${fmt(c)} mg/L`;
+        if (c >= 1e-4) return `${fmt(c * 1e3)} µg/L`;
+        return `${fmt(c * 1e6)} ng/L`;
+      }
+
+      const NS = "http://www.w3.org/2000/svg";
+      const el = (tag, attrs, parent) => {
+        const n = document.createElementNS(NS, tag);
+        for (const k in attrs) n.setAttribute(k, attrs[k]);
+        parent.appendChild(n);
+        return n;
+      };
+      const I = (v) => `<tspan font-style="italic">${v}</tspan>`;
+      const SUBD = `${I("V")}<tspan baseline-shift="sub" font-size="9">d</tspan>`;
+
+      // ---------- Vd scale (log axis, litres) ----------
+      const bar = document.getElementById("bar");
+      const B = { x0: 26, x1: 384, y: 92, lo: 1, hi: 30000 };
+      const bx = (v) => B.x0 + (Math.log10(v / B.lo) / Math.log10(B.hi / B.lo)) * (B.x1 - B.x0);
+      // the real volume of the space chosen with the toggle, for comparison with Vd
+      const MARKS = {
+        plasma: ["Plasma", VOL.plasma],
+        ecf: ["Interstitial", VOL.plasma + VOL.inter + VOL.trans],
+        tbw: ["Body water", VOL.plasma + VOL.inter + VOL.trans + VOL.intra],
+      };
+      function drawBar(Vd) {
+        let s = "";
+        // the drug's Vd, as a bar from the left of the axis
+        s += `<rect class="vbar" x="${B.x0}" y="${B.y - 7}" width="${Math.max(0, bx(Vd) - B.x0)}" height="14" rx="3"/>`;
+        s += `<line class="axis" x1="${B.x0}" x2="${B.x1}" y1="${B.y + 7}" y2="${B.y + 7}"/>`;
+        for (const v of [1, 10, 100, 1000, 10000]) {
+          s += `<line class="axis" x1="${bx(v)}" x2="${bx(v)}" y1="${B.y + 7}" y2="${B.y + 12}"/>`;
+          s += `<text class="tick" x="${bx(v)}" y="${B.y + 26}">${v.toLocaleString("en-GB")}</text>`;
+        }
+        s += `<text class="alabel" x="${(B.x0 + B.x1) / 2}" y="${B.y + 48}">${SUBD} (L)</text>`;
+        const [name, v] = MARKS[access],
+          x = bx(v);
+        s += `<line class="mk" x1="${x}" x2="${x}" y1="38" y2="${B.y + 7}"/>`;
+        s += `<text class="mkl" x="${x + 5}" y="47">${name}</text>`;
+        // the drug's Vd above the end of its bar, as the time readout on the other pages
+        const vx = Math.min(B.x1 - 40, Math.max(B.x0 + 40, bx(Vd)));
+        s += `<text class="tlab" x="${vx}" y="${B.y - 15}">${fmt(Vd)} L</text>`;
+        bar.innerHTML = s;
+        // marker label at the toggles' size (0.75rem), whatever the width the svg is drawn at
+        const k = bar.getBoundingClientRect().width / 400 || 1;
+        bar.querySelectorAll(".mkl").forEach((t) => t.setAttribute("font-size", (12 / k).toFixed(2)));
+      }
+
+      // ---------- Schematic: compartments drawn to scale (area ∝ volume) ----------
+      const sch = document.getElementById("sch");
+      let seed = 11;
+      const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+      el("rect", { class: "bg", x: 0, y: 0, width: 600, height: 430 }, sch);
+      const defs = el("defs", {}, sch);
+      const mk = el("marker", { id: "xh", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 5, markerHeight: 5, orient: "auto-start-reverse" }, defs);
+      el("path", { class: "flowhead", d: "M0,0 L10,5 L0,10 z" }, mk);
+
+      // about 1650 px² per % of body weight: plasma, interstitial, intracellular in a row;
+      // fat below interstitial; transcellular below intracellular
+      const BOX = {
+        plasma: { name: "Plasma", pct: 5, x: 16, y: 64, w: 47, h: 160, anchor: "start" },
+        inter: { name: "Interstitial", pct: 16, x: 73, y: 64, w: 150, h: 160, anchor: "end" },
+        intra: { name: "Intracellular", pct: 35, x: 233, y: 64, w: 328, h: 160, anchor: "end" },
+        fat: { name: "Fat", pct: 20, x: 73, y: 296, w: 273, h: 110, anchor: "end" },
+        trans: { name: "Transcellular", pct: 2, x: 400, y: 270, w: 55, h: 55, side: true },
+      };
+      const comps = {};
+      for (const [k, b] of Object.entries(BOX)) {
+        const g = el("g", { class: "comp" }, sch);
+        // labels centred over the box unless it says otherwise
+        const lx = b.side ? b.x + b.w + 10 : b.anchor === "start" ? b.x : b.anchor === "end" ? b.x + b.w : b.x + b.w / 2,
+          st = `text-anchor: ${b.side || b.anchor === "start" ? "start" : b.anchor === "end" ? "end" : "middle"}`;
+        // name and amount above the box, share of body weight under it; or all three beside it,
+        // for the small transcellular box, so the arrow from intracellular comes straight down
+        const ys = b.side ? [b.y + 17, b.y + 35, b.y + 51] : [b.y - 28, b.y - 10, b.y + b.h + 16];
+        el("text", { class: "zone", x: lx, y: ys[0], style: st }, g).textContent = b.name;
+        const count = el("text", { class: "count", x: lx, y: ys[1], style: st }, g);
+        el("text", { class: "pctl", x: lx, y: ys[2], style: st }, g).textContent = `~${b.pct}%`;
+        el("rect", { class: k === "fat" ? "gut" : "plasma", x: b.x, y: b.y, width: b.w, height: b.h, rx: 10 }, g);
+        const dots = el("g", {}, g);
+        comps[k] = { g, count, dots, b, pts: [], els: [] };
+      }
+      // free drug moves between the compartments (dashed, as in the textbook figure)
+      const xg = el("g", {}, sch);
+      const XCH = [
+        ["plasma", "inter", [40, 204, 99, 204]],
+        ["inter", "intra", [198, 204, 263, 204]],
+        ["inter", "fat", [103, 212, 103, 312]],
+        ["intra", "trans", [427, 212, 427, 286]],
+      ];
+      const xEls = XCH.map(([a, b, [x1, y1, x2, y2]]) => [
+        a,
+        b,
+        el("line", { class: "xch", x1, y1, x2, y2, "marker-start": "url(#xh)", "marker-end": "url(#xh)" }, xg),
+      ]);
+      // key, bottom right: free and bound drug, 1 mg each
+      el("circle", { class: "lig", cx: 400, cy: 392, r: DOT_R }, sch);
+      el("text", { class: "key", x: 412, y: 397 }, sch).innerHTML = `<tspan>${MPD} mg</tspan> free drug`;
+      el("circle", { class: "lig bound", cx: 400, cy: 414, r: DOT_R }, sch);
+      el("text", { class: "key", x: 412, y: 419 }, sch).innerHTML = `<tspan>${MPD} mg</tspan> bound drug`;
+
+      // dot positions inside a box, made as needed: the first few keep apart, the rest fall at random
+      function point(c) {
+        const b = c.b,
+          m = DOT_R + 3;
+        for (let tries = 0; tries < 400; tries++) {
+          const p = { x: b.x + m + rnd() * (b.w - 2 * m), y: b.y + m + rnd() * (b.h - 2 * m) };
+          if (c.pts.length > 12 || c.pts.every((q) => (q.x - p.x) ** 2 + (q.y - p.y) ** 2 > (DOT_R * 3.2) ** 2)) return p;
+        }
+        return { x: b.x + m + rnd() * (b.w - 2 * m), y: b.y + m + rnd() * (b.h - 2 * m) };
+      }
+      // show `free` plain dots then `bound` ringed dots in a compartment
+      function showDots(c, free, bound) {
+        const n = free + bound;
+        while (c.els.length < n) {
+          const p = point(c);
+          c.pts.push(p);
+          c.els.push(el("circle", { class: "lig", cx: p.x, cy: p.y, r: DOT_R, opacity: 0 }, c.dots));
+        }
+        c.els.forEach((e, i) => {
+          e.setAttribute("opacity", i < n ? 1 : 0);
+          e.setAttribute("class", i >= free && i < n ? "lig bound" : "lig");
+        });
+      }
+
+      function drawSchematic(s, r) {
+        for (const [k, c] of Object.entries(comps)) {
+          const reach = ACCESS[access].includes(k);
+          c.g.classList.toggle("dim", !reach);
+          const a = r.amt[k],
+            [ff, fb] = split(s, k),
+            free = Math.round((a * ff) / MPD),
+            bound = Math.round((a * fb) / MPD);
+          showDots(c, free, bound);
+          c.count.textContent = reach ? fmtMass(a) : "—";
+        }
+        for (const [a, b, line] of xEls)
+          line.classList.toggle("dim", !(ACCESS[access].includes(a) && ACCESS[access].includes(b)));
+      }
+
+      // ---------- Render ----------
+      const stat = (id, txt) => (document.getElementById(id).textContent = txt);
+      function render() {
+        const s = state(),
+          r = solve(s);
+        stat("pbV", `${fix(+pbEl.value)}%`);
+        stat("tbV", `${fix((100 * s.Rt) / (1 + s.Rt))}%`);
+        stat("fatV", `×${fmt(s.K, 2)}`);
+        const tbw = access === "tbw";
+        for (const [inp, lbl] of [[tbEl, "tbLbl"], [fatEl, "fatLbl"]]) {
+          inp.disabled = !tbw;
+          document.getElementById(lbl).classList.toggle("off", !tbw);
+        }
+        const note = document.getElementById("note");
+        note.hidden = access !== "plasma";
+        note.innerHTML = `Confined to plasma, ${I2("V")}<sub>d</sub> is the plasma volume, whatever the binding.`;
+
+        katex.render(
+          `\\begin{aligned} V_\\mathrm{d} &= \\frac{D}{C_\\mathrm{p}} \\\\[0.6em] &= \\frac{${D}\\ \\text{mg}}{${fmt(r.Cp)}\\ \\text{mg/L}} \\\\[0.6em] &= \\mathbf{${fmt(r.Vd)}}\\ \\text{L} \\end{aligned}`,
+          document.getElementById("eq"),
+          { displayMode: true, throwOnError: false },
+        );
+        stat("sCp", fmtConc(r.Cp));
+        stat("sCu", fmtConc(r.Cu));
+        stat("sPl", `${fmt((100 * r.amt.plasma) / D, 2)}%`);
+
+        drawBar(r.Vd);
+        drawSchematic(s, r);
+      }
+      const fix = (v) => (v >= 99 ? v.toFixed(1) : String(Math.round(v)));
+      const I2 = (v) => `<i>${v}</i>`;
+
+      [pbEl, tbEl, fatEl].forEach((e) => e.addEventListener("input", render));
+      addEventListener("resize", render); // keeps the marker label at the toggles' size
+
+      const accBtns = document.querySelectorAll(".view button");
+      function setAccess(a) {
+        access = a;
+        accBtns.forEach((b) => b.setAttribute("aria-pressed", b.dataset.access === a));
+        render();
+      }
+      accBtns.forEach((b) => b.addEventListener("click", () => setAccess(b.dataset.access)));
+      setAccess("tbw");
+    </script>
+  </body>
+</html>
