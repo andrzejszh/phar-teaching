@@ -588,7 +588,7 @@
         <div class="left">
           <div class="view" role="group" aria-label="Where the drug can go">
             <button type="button" data-access="plasma">plasma</button
-            ><button type="button" data-access="ecf">interstitial</button
+            ><button type="button" data-access="ecf">extracellular</button
             ><button type="button" data-access="tbw">body water</button>
           </div>
           <svg
@@ -757,7 +757,7 @@
       // the real volume of the space chosen with the toggle, for comparison with Vd
       const MARKS = {
         plasma: ["Plasma", VOL.plasma],
-        ecf: ["Interstitial", VOL.plasma + VOL.inter + VOL.trans],
+        ecf: ["Extracellular", VOL.plasma + VOL.inter + VOL.trans],
         tbw: ["Body water", VOL.plasma + VOL.inter + VOL.trans + VOL.intra],
       };
       function drawBar(Vd) {
