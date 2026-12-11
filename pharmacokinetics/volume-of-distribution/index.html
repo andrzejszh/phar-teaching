@@ -617,7 +617,6 @@
               ></span
             ></label>
           </div>
-          <p class="note" id="note"></p>
           <div class="formula" id="eq"></div>
           <div class="stats" aria-live="polite">
             <div>
@@ -897,9 +896,6 @@
           inp.disabled = !tbw;
           document.getElementById(lbl).classList.toggle("off", !tbw);
         }
-        const note = document.getElementById("note");
-        note.hidden = access !== "plasma";
-        note.innerHTML = `Confined to plasma, ${I2("V")}<sub>d</sub> is the plasma volume, whatever the binding.`;
 
         katex.render(
           `\\begin{aligned} V_\\mathrm{d} &= \\frac{D}{C_\\mathrm{p}} \\\\[0.6em] &= \\frac{${D}\\ \\text{mg}}{${fmt(r.Cp)}\\ \\text{mg/L}} \\\\[0.6em] &= \\mathbf{${fmt(r.Vd)}}\\ \\text{L} \\end{aligned}`,
@@ -914,7 +910,6 @@
         drawSchematic(s, r);
       }
       const fix = (v) => (v >= 99 ? v.toFixed(1) : String(Math.round(v)));
-      const I2 = (v) => `<i>${v}</i>`;
 
       [pbEl, tbEl, fatEl].forEach((e) => e.addEventListener("input", render));
       addEventListener("resize", render); // keeps the marker label at the toggles' size
