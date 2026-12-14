@@ -664,17 +664,22 @@
         BW = 70, // kg, adult body weight
         MPD = 1, // mg of drug per dot, the same in every box
         DOT_R = 5.5;
-      // compartment volumes, from their share of body weight (70 kg, ~1 L per kg)
-      const VOL = { plasma: 0.05 * BW, inter: 0.16 * BW, intra: 0.35 * BW, trans: 0.02 * BW, fat: 0.2 * BW };
-      // binding proteins are taken to be in plasma only (as in the textbook figure), so a drug
-      // that is strongly bound to plasma proteins is held in plasma and its Vd falls towards the
-      // plasma volume. Vd cannot go below it: all the drug in plasma is counted at Cp.
-      // (Set these above 0 to give interstitial or transcellular fluid some of plasma's protein.)
-      const ISF_PROTEIN = 0,
+      // compartment volumes for a 70 kg adult (~1 L per kg): body water 42 L (60%) = intracellular
+      // 28 L (40%) + extracellular 14 L (plasma 3.5 L, 5%; interstitial 9.1 L, 13%; transcellular
+      // 1.4 L, 2%); fat about 20% of body weight
+      const VOL = { plasma: 0.05 * BW, inter: 0.13 * BW, intra: 0.4 * BW, trans: 0.02 * BW, fat: 0.2 * BW };
+      // most albumin is outside the blood: about 1.4 times as much in interstitial fluid as in
+      // plasma (the extravascular:intravascular ratio of the Øie–Tozer equation). So interstitial
+      // fluid binds drug like plasma, at 1.4 × V_plasma / V_interstitial of plasma's protein
+      // concentration (≈ 54%), and a strongly protein-bound drug has a Vd near the "albumin
+      // space", 2.4 × V_plasma ≈ 8.4 L (warfarin ~0.14 L/kg), not the plasma volume.
+      // Transcellular fluids (CSF, synovial, …) are taken to be protein-free.
+      const E_I_ALBUMIN = 1.4;
+      const ISF_PROTEIN = (E_I_ALBUMIN * VOL.plasma) / VOL.inter,
         TRANS_PROTEIN = 0;
       const ACCESS = {
         plasma: ["plasma"],
-        ecf: ["plasma", "inter", "trans"],
+        ecf: ["plasma", "inter"], // transcellular fluid lies behind epithelia: body water only
         tbw: ["plasma", "inter", "trans", "intra", "fat"],
       };
       // limits of the property sliders (they run on a log scale)
@@ -765,7 +770,7 @@
       // the real volume of the space chosen with the toggle, for comparison with Vd
       const MARKS = {
         plasma: ["Plasma", VOL.plasma],
-        ecf: ["Extracellular", VOL.plasma + VOL.inter + VOL.trans],
+        ecf: ["Extracellular", VOL.plasma + VOL.inter],
         tbw: ["Body water", VOL.plasma + VOL.inter + VOL.trans + VOL.intra],
       };
       function drawBar(Vd) {
@@ -813,11 +818,11 @@
       // body weight (plasma, interstitial, intracellular, transcellular); fat as a band of the same
       // area-per-% underneath; transcellular, a thin strip, is labelled under its box
       const BOX = {
-        plasma: { name: "Plasma", pct: 5, x: 16, y: 60, w: 46.4, h: 190, anchor: "start" },
-        inter: { name: "Interstitial", pct: 16, x: 72.4, y: 60, w: 148.4, h: 190, anchor: "end" },
-        intra: { name: "Intracellular", pct: 35, x: 230.8, y: 60, w: 324.6, h: 190, anchor: "end" },
-        trans: { name: "Transcellular", pct: 2, x: 565.4, y: 60, w: 18.6, h: 190, anchor: "end", below: true, drop: 16 },
-        fat: { name: "Fat", pct: 20, x: 16, y: 330, w: 568, h: 62, anchor: "start" },
+        plasma: { name: "Plasma", pct: 5, x: 16, y: 60, w: 44.8, h: 190, anchor: "start" },
+        inter: { name: "Interstitial", pct: 13, x: 70.8, y: 60, w: 116.6, h: 190, anchor: "end" },
+        intra: { name: "Intracellular", pct: 40, x: 197.4, y: 60, w: 358.7, h: 190, anchor: "end" },
+        trans: { name: "Transcellular", pct: 2, x: 566.1, y: 60, w: 17.9, h: 190, anchor: "end", below: true, drop: 16 },
+        fat: { name: "Fat", pct: 20, x: 16, y: 330, w: 568, h: 60, anchor: "start" },
       };
       const comps = {};
       for (const [k, b] of Object.entries(BOX)) {
@@ -838,9 +843,9 @@
       // free drug moves between the compartments (dashed, as in the textbook figure)
       const xg = el("g", {}, sch);
       const XCH = [
-        ["plasma", "inter", [39, 230, 98, 230]],
-        ["inter", "intra", [196, 230, 258, 230]],
-        ["inter", "fat", [146.6, 238, 146.6, 346]], // centred on interstitial
+        ["plasma", "inter", [38, 230, 96, 230]],
+        ["inter", "intra", [162, 230, 222, 230]],
+        ["inter", "fat", [129.1, 238, 129.1, 346]], // centred on interstitial
         ["intra", "trans", [526, 230, 580, 230]], // level with the other horizontal arrows
       ];
       const xEls = XCH.map(([a, b, [x1, y1, x2, y2]]) => [
